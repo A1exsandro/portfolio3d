@@ -33,7 +33,7 @@ export const services = [
     icon: backend,
   },
   {
-    title: "Content Creator",
+    title: "DevOps",
     icon: creator,
   },
 ]
@@ -82,7 +82,7 @@ export const projects = [
     source_code_link: "https://github.com/A1exsandro/movies-client",
   },
   {
-    name: "Rect 3d",
+    name: "React 3d",
     description:
       "A react app with 3d model and automatic scrolling. when you activate the scroll wheel, the model also appears.",
     tags: [
@@ -103,7 +103,7 @@ export const projects = [
     source_code_link: "https://github.com/A1exsandro/phone3d",
   },
   {
-    name: "Alex's Portifolio",
+    name: "Alex's Portfólio",
     description:
       "A website under development, using react-router-dom, threejs, motion and more. Responsiveness and color harmony.",
     tags: [
