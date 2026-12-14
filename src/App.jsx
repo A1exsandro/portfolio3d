@@ -3,6 +3,7 @@ import Navbar from './components/Navbar'
 import Hero from './components/Hero'
 import About from './components/About'
 import Projects from './components/Projects'
+import CanvasErrorBoundary from './components/CanvasErrorBoundary'
 import StarsCanvas from './components/Stars'
 import Tech from './components/Tech'
 import { useIsMobile } from './contexts/IsMobileContext'
@@ -22,7 +23,9 @@ function App() {
         </div>
 
         <div className="relative z-0"> 
-          <StarsCanvas /> 
+          <CanvasErrorBoundary>
+            <StarsCanvas />
+          </CanvasErrorBoundary>
 
           <About />
           <Projects /> 
