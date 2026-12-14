@@ -1,0 +1,41 @@
+# Pull request checks (portfolio3d#7, cloud-native-lab ADR-0014): production
+# build inside the image, a smoke test without WebGL and a Trivy scan.
+# Nothing is pushed.
+name: ci
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+jobs:
+  image:
+    name: image build, smoke test and scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build (npm ci and vite build run in the Dockerfile)
+        run: docker build -t portfolio3d:ci .
+      - name: Smoke test without WebGL
+        run: ./scripts/smoke-test.sh portfolio3d:ci
+      - name: Trivy (fixable CRITICAL fails, HIGH reported)
+        run: |
+          docker save portfolio3d:ci -o "$RUNNER_TEMP/image.tar"
+          scan() { docker run --rm -v "$RUNNER_TEMP:/in:ro" "$TRIVY_IMAGE" image --quiet --input /in/image.tar --ignore-unfixed "$@"; }
+          scan --severity HIGH --exit-code 0
+          scan --severity CRITICAL --exit-code 1
