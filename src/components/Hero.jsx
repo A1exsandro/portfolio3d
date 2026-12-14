@@ -4,6 +4,7 @@ import { useIsMobile } from '../contexts/IsMobileContext'
 import { motion } from 'framer-motion'
 
 import { styles } from '../styles'
+import CanvasErrorBoundary from './CanvasErrorBoundary'
 import  ComputersCanvas  from './Computers'
 
 const Hero = () => {
@@ -30,7 +31,9 @@ const Hero = () => {
         </div>
       </div>
 
-      <ComputersCanvas />
+      <CanvasErrorBoundary>
+        <ComputersCanvas />
+      </CanvasErrorBoundary>
    
       <div className="absolute xs:bottom-10 bottom-32 w-full 
       flex justify-center items-center"
