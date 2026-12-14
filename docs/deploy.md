@@ -6,7 +6,7 @@ The site is served at **https://nst.art.br** from the AWS K3s cluster.
 - Kubernetes manifests: [`A1exsandro/cloud-native-lab`](https://github.com/A1exsandro/cloud-native-lab), in `platform/kubernetes/base/portfolio3d` and `platform/kubernetes/overlays/aws/portfolio3d`.
 - Image registry: `registry.nst.art.br/portfolio3d:<version>`.
 
-Deployments are manual.
+Images are built, scanned and signed by GitHub Actions. Deployments are manual.
 
 ## Image
 
@@ -27,41 +27,41 @@ docker compose down
 
 Compose runs the container as UID 101 with all capabilities dropped, the same as the cluster.
 
+## CI
+
+| Workflow | When | What it does |
+|---|---|---|
+| [`ci.yml`](../.github/workflows/ci.yml) | Pull requests and pushes to `develop` and `main` | Builds the image (including `vite build`), runs the smoke test and scans with Trivy. Fixable CRITICAL vulnerabilities fail, HIGH are reported. Nothing is pushed. |
+| [`release.yml`](../.github/workflows/release.yml) | `vX.Y.Z` tags | After approval in the `release` environment: build, smoke test, Trivy, SPDX SBOM, push as `ci-push`, cosign keyless signature and SBOM attestation ([ADR-0014](https://github.com/A1exsandro/cloud-native-lab/blob/main/docs/adr/0014-image-supply-chain.md)). |
+
+`scripts/smoke-test.sh <image>` opens the site in headless Chrome **without WebGL** and checks that the content renders. Run it locally with any image:
+
+```bash
+docker build -t portfolio3d:local .
+./scripts/smoke-test.sh portfolio3d:local
+```
+
 ## Release a New Version
 
-1. Merge the release into `main` and make sure the working tree is clean:
+1. Set the version in `package.json` and `package-lock.json` through a normal PR, and merge it into `main`.
+2. Tag `main` with the same version:
 
    ```bash
-   git switch main
-   git pull --ff-only
-   git status --short   # must be empty
+   git switch main && git pull --ff-only
+   git tag -a vX.Y.Z -m "portfolio3d X.Y.Z"
+   git push origin vX.Y.Z
    ```
 
-2. Set the version in `package.json` (for example `0.2.0`) through a normal PR, then build with the commit as a label:
+3. Approve the `release` job on GitHub. The pipeline refuses a tag that does not match `package.json` or a version that already exists in the registry.
+4. Verify the signature, using the digest from the job summary:
 
    ```bash
-   VERSION=0.2.0
-   docker build \
-     --label org.opencontainers.image.version=$VERSION \
-     --label org.opencontainers.image.revision=$(git rev-parse HEAD) \
-     -t registry.nst.art.br/portfolio3d:$VERSION .
+   cosign verify registry.nst.art.br/portfolio3d@sha256:<digest> \
+     --certificate-identity https://github.com/A1exsandro/portfolio3d/.github/workflows/release.yml@refs/tags/vX.Y.Z \
+     --certificate-oidc-issuer https://token.actions.githubusercontent.com
    ```
 
-3. Test the image locally as non-root:
-
-   ```bash
-   docker run --rm -p 3091:80 --user 101 --cap-drop ALL --read-only --tmpfs /tmp \
-     registry.nst.art.br/portfolio3d:$VERSION
-   ```
-
-4. Push it. Log in once with your existing registry credentials; never put them in files or docs:
-
-   ```bash
-   docker login registry.nst.art.br
-   docker push registry.nst.art.br/portfolio3d:$VERSION
-   ```
-
-   Never overwrite a tag that is running in the cluster; publish a new version instead.
+Images up to 0.1.1 were built by hand and are not signed.
 
 ## Deploy to the Cluster
 
