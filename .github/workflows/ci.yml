@@ -39,3 +39,30 @@ jobs:
           scan() { docker run --rm -v "$RUNNER_TEMP:/in:ro" "$TRIVY_IMAGE" image --quiet --input /in/image.tar --ignore-unfixed "$@"; }
           scan --severity HIGH --exit-code 0
           scan --severity CRITICAL --exit-code 1
+
+  # Release images are multi-arch (cloud-native-lab ADR-0016): build, test and
+  # scan the arm64 image too. The smoke test needs Chrome, which the arm64
+  # runner does not have, so the arm64 image runs here under QEMU (as in
+  # release.yml); the Node build stage still runs natively.
+  image-arm64:
+    name: image build, smoke test and scan (arm64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build (npm ci and vite build run in the Dockerfile)
+        run: docker buildx build --platform linux/arm64 --load -t portfolio3d:ci .
+      - name: Smoke test without WebGL
+        run: ./scripts/smoke-test.sh portfolio3d:ci
+      - name: Trivy (fixable CRITICAL fails, HIGH reported)
+        run: |
+          docker save portfolio3d:ci -o "$RUNNER_TEMP/image.tar"
+          scan() { docker run --rm -v "$RUNNER_TEMP:/in:ro" "$TRIVY_IMAGE" image --quiet --input /in/image.tar --ignore-unfixed "$@"; }
+          scan --severity HIGH --exit-code 0
+          scan --severity CRITICAL --exit-code 1
